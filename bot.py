@@ -6,6 +6,9 @@ from database import Database
 import requests
 import json
 from typing import Optional
+import base64
+from io import BytesIO
+from PIL import Image, ImageDraw, ImageFont
 
 # Load environment variables from .env file
 load_dotenv()
@@ -27,13 +30,14 @@ class TaskManagerBot(commands.Bot):
     async def on_ready(self):
         print(f'{self.user} has connected to Discord!')
     
-    def generate_image_with_fusion_brain(self, prompt: str) -> Optional[str]:
+    def generate_image_with_fusion_brain(self, prompt: str, description: str) -> Optional[str]:
         """
         Generate an image using Fusion Brain API.
         Returns the image URL or None if generation fails.
         """
         if not self.fusion_brain_api_key or not self.fusion_brain_secret_key:
-            return None
+            # Fallback to local generation if API keys are not provided
+            return self.generate_local_celebration_image(description)
         
         try:
             # Fusion Brain API endpoint for image generation
@@ -93,10 +97,92 @@ class TaskManagerBot(commands.Bot):
                             return images[0]  # Return base64 image or URL
                 time.sleep(1)
             
-            return None
+            return self.generate_local_celebration_image(description)
             
         except Exception as e:
             print(f"Error generating image: {e}")
+            return self.generate_local_celebration_image(description)
+
+    def generate_local_celebration_image(self, description: str) -> Optional[str]:
+        """
+        Generate a simple celebratory badge locally using Pillow.
+        Returns the image as a base64 string.
+        """
+        try:
+            width, height = 800, 450
+            background_color = "#1E1F2B"
+            accent_color = "#FFB703"
+            text_color = "#FFFFFF"
+            secondary_color = "#8ECAE6"
+            
+            image = Image.new("RGB", (width, height), background_color)
+            draw = ImageDraw.Draw(image)
+
+            # Load fonts (fallback to default if truetype isn't available)
+            font_candidates = [
+                os.path.join(os.environ.get("WINDIR", "C:\\Windows"), "Fonts", "arial.ttf"),
+                os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "Roboto-Bold.ttf"),
+            ]
+            font_path = next((path for path in font_candidates if os.path.exists(path)), None)
+            
+            title_font = ImageFont.truetype(font_path, 48) if font_path else ImageFont.load_default()
+            subtitle_font = ImageFont.truetype(font_path, 32) if font_path else ImageFont.load_default()
+            badge_font = ImageFont.truetype(font_path, 28) if font_path else ImageFont.load_default()
+            
+            # Title
+            title_text = "🎉 Task Completed!"
+            def measure(text: str, font: ImageFont.FreeTypeFont):
+                bbox = draw.textbbox((0, 0), text, font=font)
+                width = bbox[2] - bbox[0]
+                height = bbox[3] - bbox[1]
+                return width, height
+
+            title_width, title_height = measure(title_text, title_font)
+            draw.text(((width - title_width) / 2, 40), title_text, fill=accent_color, font=title_font)
+            
+            # Description (wrapped)
+            max_chars = 32
+            lines = []
+            words = description.split()
+            line = ""
+            for word in words:
+                if len(line + " " + word) <= max_chars:
+                    line = f"{line} {word}".strip()
+                else:
+                    lines.append(line)
+                    line = word
+            if line:
+                lines.append(line)
+            
+            current_y = 140
+            for line in lines[:5]:  # limit lines
+                text_width, text_height = measure(line, subtitle_font)
+                draw.text(((width - text_width) / 2, current_y), line, fill=text_color, font=subtitle_font)
+                current_y += text_height + 10
+            
+            # Badge
+            badge_text = "Keep up the great work!"
+            badge_width, badge_height = measure(badge_text, badge_font)
+            badge_padding_x = 30
+            badge_padding_y = 15
+            badge_coords = [
+                ((width - badge_width) / 2 - badge_padding_x, height - 150),
+                ((width + badge_width) / 2 + badge_padding_x, height - 150 + badge_height + badge_padding_y * 2)
+            ]
+            draw.rounded_rectangle(badge_coords, radius=25, fill=secondary_color)
+            draw.text(
+                ((width - badge_width) / 2, height - 150 + badge_padding_y),
+                badge_text,
+                fill=background_color,
+                font=badge_font
+            )
+            
+            buffer = BytesIO()
+            image.save(buffer, format="PNG")
+            buffer.seek(0)
+            return base64.b64encode(buffer.read()).decode("utf-8")
+        except Exception as e:
+            print(f"Error generating local image: {e}")
             return None
 
 
@@ -173,7 +259,7 @@ async def celebrate(ctx, task_id: int):
     # Generate celebration image
     prompt = f"A celebration poster or badge for completing the task: {description}. Colorful, festive design with congratulations message."
     
-    image_data = bot.generate_image_with_fusion_brain(prompt)
+    image_data = bot.generate_image_with_fusion_brain(prompt, description)
     
     if image_data:
         # Save image locally

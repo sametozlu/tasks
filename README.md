@@ -10,7 +10,7 @@ Küçük ekipler için görev yönetimi yapan bir Discord botu. Bot, görev ekle
 - ✅ Görev tamamlama (`!complete_task`)
 - ✅ Tamamlanan görevler için kutlama görseli (`!celebrate`)
 - ✅ SQLite veritabanı ile veri saklama
-- ✅ Fusion Brain API ile görsel üretimi
+- ✅ Fusion Brain API ile görsel üretimi (anahtar yoksa yerel rozet oluşturma)
 
 ## Kurulum
 
@@ -19,6 +19,7 @@ Küçük ekipler için görev yönetimi yapan bir Discord botu. Bot, görev ekle
 - Python 3.8 veya üzeri
 - Discord Bot Token
 - (Opsiyonel) Fusion Brain API Key ve Secret Key (kutlama görseli için)
+- Pillow (yerel kutlama rozeti oluşturmak için)
 
 ### Adımlar
 
@@ -118,7 +119,7 @@ Task 1 marked as completed.
 ```
 
 #### `!celebrate <task_id>`
-Tamamlanan bir görev için kutlama görseli oluşturur ve paylaşır. Fusion Brain API kullanır.
+Tamamlanan bir görev için kutlama görseli oluşturur ve paylaşır. Fusion Brain API kullanır; API anahtarları tanımlı değilse Pillow ile yerel bir rozet/poster üretir.
 
 **Örnek:**
 ```
@@ -131,10 +132,14 @@ Kutlama görseli ile birlikte:
 🎉 Congratulations on completing task 1: Görev açıklaması! 🎊✨
 ```
 
-**Not:** Eğer görev tamamlanmamışsa:
+**Notlar:**
+
+- Görev tamamlanmamışsa:
 ```
 Task 1 is not completed yet. Please complete it first using !complete_task 1
 ```
+
+- Oluşturulan görseller `images/` klasörüne kaydedilir ve Discord kanalına PNG olarak yüklenir.
 
 ## Testler
 

@@ -12,6 +12,9 @@ __pycache__/
 *.db
 *.sqlite
 
+# Generated media
+images/*.png
+
 # IDE
 .vscode/
 .idea/
